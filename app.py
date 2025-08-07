@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 from textblob import TextBlob
 from dotenv import load_dotenv
-import openai
+import requests
 import os
 
 from wordcloud import WordCloud
@@ -13,8 +13,6 @@ from io import BytesIO
 
 # Load environment variables
 load_dotenv()
-openai.api_key = st.secrets["GROQ_API_KEY"]
-openai.api_base = "https://api.groq.com/openai/v1"
 
 # Set page title
 st.set_page_config(page_title="Feedback Analyzer", layout="centered")
@@ -34,7 +32,7 @@ def analyze_sentiment(text):
     else:
         return "Neutral"
 
-# Generate summary using Groq (OpenAI-compatible)
+# Generate summary using Groq API (OpenAI-compatible)
 def generate_summary(feedback_list):
     text = "\n".join(feedback_list)
 
@@ -45,16 +43,29 @@ def generate_summary(feedback_list):
         "2. At the end, provide **3 specific and actionable suggestions** to improve the product based on this feedback.\n"
     )
 
-    response = openai.ChatCompletion.create(
-        model="llama3-70b-8192",
-        messages=[
+    api_key = st.secrets["GROQ_API_KEY"]
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    body = {
+        "model": "llama3-70b-8192",
+        "messages": [
             {"role": "system", "content": "You are an expert product feedback analyst."},
             {"role": "user", "content": prompt}
         ],
-        temperature=0.7
-    )
+        "temperature": 0.7
+    }
 
-    return response.choices[0].message.content.strip()
+    response = requests.post(url, headers=headers, json=body)
+
+    if response.status_code == 200:
+        return response.json()['choices'][0]['message']['content'].strip()
+    else:
+        st.error(f"❌ Error {response.status_code}: {response.text}")
+        return ""
 
 # Generate PDF from summary text
 def generate_pdf(summary_text):
@@ -71,7 +82,6 @@ def generate_pdf(summary_text):
     buffer.seek(0)
     return buffer
 
-# Main logic
 # Main logic
 if uploaded_file:
     df = pd.read_csv(uploaded_file)
@@ -131,7 +141,7 @@ if uploaded_file:
             file_name="feedback_summary.pdf",
             mime="application/pdf"
         )
+
     # Footer Branding
     st.markdown("---")
     st.markdown("🔧 *App built by **Mahek** 💡*")
-
