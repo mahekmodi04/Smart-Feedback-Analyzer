@@ -13,7 +13,7 @@ from io import BytesIO
 
 # Load environment variables
 load_dotenv()
-openai.api_key = os.getenv("GROQ_API_KEY")
+openai.api_key = st.secrets["GROQ_API_KEY"]
 openai.api_base = "https://api.groq.com/openai/v1"
 
 # Set page title
